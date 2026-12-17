@@ -30,17 +30,44 @@ These 3 rows are made-up examples. They were added by hand after the table was c
 
 ## Security
 
-Row Level Security (RLS) is **on**, and there are **no policies yet**.
+Row Level Security (RLS) is **on**. RLS controls who can see or change each row.
 
-RLS controls who can see or change each row. With no policies, an app using the public key cannot read or change any rows. You can still see and edit the data in the Supabase dashboard.
+The website uses the public (publishable) key. For that key to do anything, Supabase checks two things:
 
-Before a website can use this table, we need to add policies that say who is allowed to do what.
+1. **A grant:** is this kind of action allowed on the table at all?
+2. **A policy:** which rows can it do that action on?
+
+Both must say yes. If either says no, Supabase refuses with "permission denied".
+
+### Grants
+
+The public roles (`anon` for visitors and `authenticated` for logged-in users) are allowed only two actions:
+
+- **SELECT**: read rows
+- **INSERT**: add new rows
+
+They have no UPDATE or DELETE grant, so they cannot edit or remove rows.
+
+### Policies
+
+| Policy | Action | What it means |
+|---|---|---|
+| Anyone can read transactions | SELECT | Anyone using the website can see every row. |
+| Anyone can add transactions | INSERT | Anyone using the website can add a new row. The table's own rules still apply: the amount must be more than 0, and the type must be `income` or `expense`. |
+
+There is no policy for UPDATE or DELETE, so nobody can edit or delete rows through the website.
+
+> **This is temporary.** Until logins are added, anyone who finds the website can read all rows and add new ones. Do not put the website online before then.
+
+You can still see, edit and delete everything in the Supabase dashboard, because it does not use the public key.
 
 ## Migrations
 
 A migration is a saved SQL file that records a change to the database. They are kept in `supabase/migrations/`.
 
 - `20261217213444_create_transactions_table.sql` creates the `transactions` table and turns on RLS.
+- `20261217220723_allow_public_read_and_insert_transactions.sql` adds the two policies: anyone can read, and anyone can add.
+- `20261217220918_grant_read_and_insert_on_transactions.sql` gives the public roles the SELECT and INSERT grants.
 
 ## My questions
 

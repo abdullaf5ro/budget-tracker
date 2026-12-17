@@ -5,3 +5,22 @@
 
 # Dependencies
 node_modules/
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# Misc
+.DS_Store
+*.pem
+npm-debug.log*
+.vercel
+/coverage
+
+# Day 7 submission files (kept local)
+/تسليم نهائي اليوم 7/
