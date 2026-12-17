@@ -41,3 +41,33 @@ Before a website can use this table, we need to add policies that say who is all
 A migration is a saved SQL file that records a change to the database. They are kept in `supabase/migrations/`.
 
 - `20261217213444_create_transactions_table.sql` creates the `transactions` table and turns on RLS.
+
+## My questions
+
+These answers come from the 3 sample rows above. If you add more rows, run the SQL again to get new answers.
+
+### 1. How much did I spend in total?
+
+Add up the amount of every row where the type is `expense`. Income rows are left out.
+
+```sql
+select sum(amount) as total_spent
+from public.transactions
+where type = 'expense';
+```
+
+**Answer:** 9.250 KWD (Lunch 3.750 + Petrol 5.500).
+
+### 2. What is my biggest expense?
+
+Keep only the `expense` rows, sort them from the largest amount to the smallest, and take the first one.
+
+```sql
+select title, amount, category
+from public.transactions
+where type = 'expense'
+order by amount desc
+limit 1;
+```
+
+**Answer:** Petrol, 5.500 KWD (Transport).
