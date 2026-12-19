@@ -1,0 +1,3 @@
+# Publishable keys are not JWTs, so the function checks the key itself.
+[functions.suggest-category]
+verify_jwt = false

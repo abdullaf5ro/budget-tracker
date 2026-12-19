@@ -96,6 +96,27 @@ You can still see, edit and delete everything in the Supabase dashboard, because
 
 One side effect: if a photo uploads but saving the row then fails, the photo stays in the bucket with no row pointing to it. You can delete it from the dashboard.
 
+## The `suggest-category` function
+
+An Edge Function is a small program that runs on Supabase, not in the browser. This one uses AI to pick a category when you choose "Let AI choose" in the form.
+
+- **It receives:** the title and the note. The amount and the receipt photo are not sent.
+- **It returns:** exactly one of Food, Transport, Bills, Entertainment, Health, Shopping or Other. If the AI says anything else, it returns Other.
+- **The AI:** the free model `nvidia/nemotron-3-ultra-550b-a55b:free`, through OpenRouter. The title and note leave Supabase and go to OpenRouter, so do not type private details in them.
+- **If it fails or takes 10 seconds:** the form asks you to pick the category yourself and keeps everything you typed.
+
+It never returns Salary, so pick Salary yourself when you add your salary.
+
+### The secret
+
+The function needs a secret called `OPENROUTER_API_KEY`. It is kept in Supabase under **Edge Functions → Secrets**. It must never be in the code, in `.env.local` or on GitHub.
+
+### Who can use it
+
+The function only answers requests that carry the website's public key. Visitors can find that key in the browser, so until logins are added, anyone who finds the website could use up your free AI requests.
+
+The code is in `supabase/functions/suggest-category/index.ts`. The setting in `supabase/config.toml` turns off Supabase's own login check, because the public key is not a login token. The function checks the key itself instead.
+
 ## Migrations
 
 A migration is a saved SQL file that records a change to the database. They are kept in `supabase/migrations/`.
