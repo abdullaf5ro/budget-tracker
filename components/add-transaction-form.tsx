@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/lib/supabase";
-import { CATEGORIES, type TransactionType } from "@/lib/transactions";
+import {
+  CATEGORIES,
+  RECEIPT_TYPES,
+  checkReceipt,
+  type TransactionType,
+} from "@/lib/transactions";
 import { cn } from "@/lib/utils";
 
 export function AddTransactionForm({ onAdded }: { onAdded: () => void }) {
@@ -23,8 +28,31 @@ export function AddTransactionForm({ onAdded }: { onAdded: () => void }) {
   const [type, setType] = useState<TransactionType>("expense");
   const [category, setCategory] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<"idle" | "uploading" | "saving">("idle");
   const [error, setError] = useState<string | null>(null);
+  const busy = status !== "idle";
+
+  function clearReceipt() {
+    setReceipt(null);
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    setReceiptError(null);
+    if (!file) return setReceipt(null);
+
+    const problem = checkReceipt(file);
+    if (problem) {
+      setReceiptError(problem);
+      clearReceipt();
+      return;
+    }
+    setReceipt(file);
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,15 +65,36 @@ export function AddTransactionForm({ onAdded }: { onAdded: () => void }) {
     if (!/^\d+(\.\d{1,3})?$/.test(amount.trim()))
       return setError("Amount can have at most 3 decimal places (fils).");
 
-    setSaving(true);
+    let receiptUrl: string | null = null;
+    if (receipt) {
+      const problem = checkReceipt(receipt);
+      if (problem) return setReceiptError(problem);
+
+      setStatus("uploading");
+      const ext = receipt.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = `${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("receipts")
+        .upload(path, receipt, { contentType: receipt.type, upsert: false });
+
+      if (uploadError) {
+        setStatus("idle");
+        setError(`Could not upload the receipt: ${uploadError.message}`);
+        return;
+      }
+      receiptUrl = supabase.storage.from("receipts").getPublicUrl(path).data.publicUrl;
+    }
+
+    setStatus("saving");
     const { error } = await supabase.from("transactions").insert({
       title: title.trim(),
       amount: value,
       type,
       category,
       note: note.trim() || null,
+      receipt_url: receiptUrl,
     });
-    setSaving(false);
+    setStatus("idle");
 
     if (error) {
       setError(`Could not save: ${error.message}`);
@@ -57,6 +106,7 @@ export function AddTransactionForm({ onAdded }: { onAdded: () => void }) {
     setAmount("");
     setCategory(null);
     setNote("");
+    clearReceipt();
     onAdded();
   }
 
@@ -137,14 +187,42 @@ export function AddTransactionForm({ onAdded }: { onAdded: () => void }) {
         />
       </div>
 
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="receipt">
+          Receipt photo <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <Input
+          id="receipt"
+          ref={fileInput}
+          type="file"
+          accept={RECEIPT_TYPES.join(",")}
+          onChange={handleFileChange}
+          disabled={busy}
+          aria-describedby="receipt-help"
+        />
+        {receiptError ? (
+          <p id="receipt-help" className="text-sm text-destructive" role="alert">
+            {receiptError}
+          </p>
+        ) : (
+          <p id="receipt-help" className="text-xs text-muted-foreground">
+            JPG, PNG, WebP or GIF, up to 5 MB.
+          </p>
+        )}
+      </div>
+
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       )}
 
-      <Button type="submit" disabled={saving}>
-        {saving ? "Saving…" : "Add transaction"}
+      <Button type="submit" disabled={busy}>
+        {status === "uploading"
+          ? "Uploading..."
+          : status === "saving"
+            ? "Saving…"
+            : "Add transaction"}
       </Button>
     </form>
   );

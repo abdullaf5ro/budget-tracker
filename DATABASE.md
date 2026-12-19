@@ -1,6 +1,6 @@
 # Database
 
-The Budget Tracker stores its data in Supabase (a Postgres database). It has one table so far: `transactions`.
+The Budget Tracker stores its data in Supabase (a Postgres database). It has one table, `transactions`, and one storage bucket, `receipts`, for receipt photos.
 
 ## The `transactions` table
 
@@ -15,8 +15,23 @@ This table keeps a list of money coming in and money going out. Each row is one 
 | `type` | text | Yes | Either `income` or `expense`. Nothing else is allowed. |
 | `category` | text | No | The group it belongs to, such as "Food", "Transport" or "Salary". |
 | `note` | text | No | Any extra details. |
+| `receipt_url` | text | No | The full public link to a receipt photo in the `receipts` bucket. Empty if there is no photo. |
 
 The amount is always a positive number, even for an expense. The `type` column tells you if the money came in or went out.
+
+`receipt_url` must be empty or a link that starts with this project's `receipts` bucket address. Links to any other website are refused, so the page only ever shows photos from your own bucket.
+
+## The `receipts` bucket
+
+A bucket is a folder in Supabase Storage for files. The `receipts` bucket holds receipt photos.
+
+- **Public:** anyone with a photo's link can view it, without logging in. This is how the website shows the small pictures.
+- **Images only:** JPG, PNG, WebP or GIF. Supabase refuses any other kind of file.
+- **5 MB at most:** Supabase refuses bigger files.
+
+The website checks the type and size too, so you get a friendly message before anything uploads. The bucket's own limits are a second check that still works if someone skips the website.
+
+Each photo gets a random name, such as `2dc42fc6-....png`, so two photos never replace each other.
 
 ## Sample rows
 
@@ -57,9 +72,29 @@ They have no UPDATE or DELETE grant, so they cannot edit or remove rows.
 
 There is no policy for UPDATE or DELETE, so nobody can edit or delete rows through the website.
 
-> **This is temporary.** Until logins are added, anyone who finds the website can read all rows and add new ones. Do not put the website online before then.
+### Storage rules (receipts bucket)
 
-You can still see, edit and delete everything in the Supabase dashboard, because it does not use the public key.
+Storage has its own rules, separate from the table's.
+
+| Rule | Action | What it means |
+|---|---|---|
+| Anyone can upload receipts | Add a file | Anyone using the website can add a photo, but only into the `receipts` bucket. |
+| *(bucket is public)* | View a file | Anyone with a photo's link can open it. No rule is needed for this. |
+
+There is no rule for replacing or deleting files, so nobody can change or remove a photo through the website.
+
+### What's open for now
+
+| Thing | Read | Add | Edit | Delete |
+|---|---|---|---|---|
+| `transactions` rows | Anyone | Anyone | Nobody | Nobody |
+| `receipts` photos | Anyone with the link | Anyone | Nobody | Nobody |
+
+> **This is temporary.** Until logins are added, anyone who finds the website can read all rows, add new ones, and upload photos. Do not put the website online before then.
+
+You can still see, edit and delete everything in the Supabase dashboard, because it does not use the public key. To remove a photo, go to **Storage → receipts** in the dashboard.
+
+One side effect: if a photo uploads but saving the row then fails, the photo stays in the bucket with no row pointing to it. You can delete it from the dashboard.
 
 ## Migrations
 
@@ -68,6 +103,7 @@ A migration is a saved SQL file that records a change to the database. They are 
 - `20261217213444_create_transactions_table.sql` creates the `transactions` table and turns on RLS.
 - `20261217220723_allow_public_read_and_insert_transactions.sql` adds the two policies: anyone can read, and anyone can add.
 - `20261217220918_grant_read_and_insert_on_transactions.sql` gives the public roles the SELECT and INSERT grants.
+- `20261217221647_add_receipts_bucket_and_receipt_url.sql` adds the `receipt_url` column, creates the `receipts` bucket, and adds the upload rule.
 
 ## My questions
 

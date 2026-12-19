@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AddTransactionForm } from "@/components/add-transaction-form";
+import { ReceiptThumb } from "@/components/receipt-thumb";
 import { supabase } from "@/lib/supabase";
 import {
   formatDate,
@@ -31,7 +32,7 @@ export function BudgetTracker() {
     setError(null);
     const { data, error } = await supabase
       .from("transactions")
-      .select("id, created_at, title, amount, type, category, note")
+      .select("id, created_at, title, amount, type, category, note, receipt_url")
       .order("created_at", { ascending: false })
       .order("id", { ascending: false });
 
@@ -47,7 +48,7 @@ export function BudgetTracker() {
   const loading = transactions === null && !error;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader>
@@ -99,6 +100,7 @@ export function BudgetTracker() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-12"><span className="sr-only">Receipt</span></TableHead>
                     <TableHead>Title</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Category</TableHead>
@@ -109,7 +111,10 @@ export function BudgetTracker() {
                 <TableBody>
                   {transactions!.map((t) => (
                     <TableRow key={t.id}>
-                      <TableCell>
+                      <TableCell className="w-12">
+                        <ReceiptThumb url={t.receipt_url} title={t.title} />
+                      </TableCell>
+                      <TableCell className="min-w-32 whitespace-normal">
                         <div className="font-medium">{t.title}</div>
                         {t.note && (
                           <div className="max-w-56 truncate text-xs text-muted-foreground">
@@ -126,7 +131,8 @@ export function BudgetTracker() {
                         {t.category ?? "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">
-                        {formatDate(t.created_at)}
+                        <div>{formatDate(t.created_at).day}</div>
+                        <div className="text-xs">{formatDate(t.created_at).time}</div>
                       </TableCell>
                       <TableCell
                         className={cn(
